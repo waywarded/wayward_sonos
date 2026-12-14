@@ -295,7 +295,9 @@ class WPDisplay:
         self.favsSlide = 0.0
         self.favsSlideTarget = 0.0
         self.favsSlideTime = config.getSubkey('layout', 'favs_slide_time', 0.3)
-        self.favsPanel = pygame.Surface((self.screenSize, self.screenSize))
+        # no alpha channel, like the clock layer: a plain Surface takes the window's format, and on the Mac mini's
+        # display everything drawn by the app (tiles, text, icons) vanished on it while loaded images still showed
+        self.favsPanel = pygame.Surface((self.screenSize, self.screenSize), 0, 32)
         self.favsPanelColor = config.getSubkey('layout', 'favs_panel_color', [0, 0, 0])
 
         # quitting is press-and-hold on an invisible area above the song title, so it can't happen by accident

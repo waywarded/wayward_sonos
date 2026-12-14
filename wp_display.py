@@ -891,6 +891,8 @@ class WPDisplay:
             self.displayState = WpDisplayState.QUIT_CONFIRM
 
     def render(self, deltaTime):
+        # kept current even while the favorites screen is closed, since the Stream Deck shows the same list
+        self.favContentDisplay.checkFavs()
         self.updateIdle(deltaTime)
         if self.displayState == WpDisplayState.CLOCK:
             self.updateClock()

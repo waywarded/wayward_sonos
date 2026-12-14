@@ -66,7 +66,6 @@ The screen is a 720px circle: usable width at height `y` is `2·sqrt(360² − (
 
 ## Cleanup
 - Pause icon looks smaller than play: `PauseBtn.png` is 63×81 with padding, squashed to 45×45 (Ed fixing the art).
-- Stream Deck loop redraws every favorite key every second; only redraw when favorites change.
 - Remove leftover `print()` debugging (e.g. `mainCoordinator()` prints "get coordinator" on every call; transport info, fav dumps).
 - `logs/run.log` and `logs/app.log` grow forever (and run.log repeats app.log); rotate or cap them for weeks-long runs.
 - `runme*.sh` scripts are superseded by `launcher.py`; remove once the launcher has proven itself on the Pi.

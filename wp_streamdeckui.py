@@ -19,6 +19,9 @@ class WPStreamDeckUI:
         self.commandButtons = {}
         self.contentButtons = {}
         self.prevPlayAsset = ''
+        self.page = 0
+        self.shownFavs = None       # (favTiles list, page) the favorite keys were drawn for; redrawn only when it changes
+        self.wake = threading.Event()   # a page key: redraw now rather than at the next tick
 
     def connectAndMonitor(self):
         while self.running:
@@ -28,8 +31,9 @@ class WPStreamDeckUI:
                 time.sleep(5)
             else:
                 self._updateTransportButtons()
-                self._setupFavButtons()
-            time.sleep(1)
+                self._updateFavButtons()
+            self.wake.wait(1)
+            self.wake.clear()
 
     def _tryConnect(self):
         if not (self.deckDevice is None) and self.deckDevice.connected():
@@ -49,7 +53,8 @@ class WPStreamDeckUI:
             logging.warning(f"failed to connect to streamdeck device: {e}")
             return
         self._setupTransportButtons()
-        self._setupFavButtons()
+        self.shownFavs = None
+        self._updateFavButtons()
 
     def _setupButton(self, buttonId, imagePath, command, params, isCommand = True):
         if self.deckDevice is None:
@@ -107,18 +112,48 @@ class WPStreamDeckUI:
         self._setupButton(1, asset, 'prev', [])
 
 
-    def _setupFavButtons(self):
-        self.contentButtons.clear()
+    # the top row is transport; the rest is favorites, in the favorites screen's order and art, except the bottom
+    # row's corners: previous and next page, blank when there's no page that way
+    def favKeys(self):
+        rows, cols = self.deckDevice.key_layout()
+        last = (rows - 1) * cols
+        return [key for key in range(cols, rows * cols) if key not in (last, rows * cols - 1)], last, rows * cols - 1
+
+    def _updateFavButtons(self):
         if self.status is None:
             return
+        tiles = self.status.favTiles    # snapshot: the display swaps in a new list
+        keys, prevKey, nextKey = self.favKeys()
+        pages = max(1, -(-len(tiles) // len(keys)))
+        self.page = min(self.page, pages - 1)
+        if self.shownFavs == (tiles, self.page):
+            return
+        self.shownFavs = (tiles, self.page)
 
-        # snapshot: the Sonos thread may swap in a new dict while we loop
-        favs = self.status.sonosFavs
-        buttonId = 5
-        for fav in favs.keys():
-            img = self.status.favArt.getImage(favs[fav])
-            self._setupButtonWithLabel(buttonId, img, fav, 'play_fav', {'fav' : favs[fav]}, False)
-            buttonId += 1
+        self.contentButtons.clear()
+        first = self.page * len(keys)
+        for i, key in enumerate(keys):
+            if first + i < len(tiles):
+                title, fav, img = tiles[first + i]
+                self._setupButtonWithLabel(key, img, title, 'play_fav', {'fav': fav}, False)
+            else:
+                self.deckDevice.set_key_image(key, None)
+        self._setupPageButton(prevKey, 'favs_prev_page_asset', 'assets/PagePrevBtn.png', -1, self.page > 0)
+        self._setupPageButton(nextKey, 'favs_next_page_asset', 'assets/PageNextBtn.png', 1, self.page < pages - 1)
+
+    # the favorites screen's chevrons, on black
+    def _setupPageButton(self, key, assetKey, default, step, shown):
+        self.contentButtons.pop(key, None)
+        if not shown:
+            self.deckDevice.set_key_image(key, None)
+            return
+        size = self.deckDevice.key_image_format()['size']
+        chevron = Image.open(self.config.getSubkey('layout', assetKey, default)).convert('RGBA')
+        chevron.thumbnail((size[0] // 2, size[1] // 2))
+        img = Image.new('RGB', size, (0, 0, 0))
+        img.paste(chevron, ((size[0] - chevron.width) // 2, (size[1] - chevron.height) // 2), chevron)
+        self.deckDevice.set_key_image(key, PILHelper.to_native_format(self.deckDevice, img))
+        self.contentButtons[key] = {'command': 'page', 'params': {'step': step}}
 
     def _updateTransportButtons(self):
         if self.deckDevice is None:
@@ -150,6 +185,11 @@ class WPStreamDeckUI:
             print(f'command: {self.commandButtons[key]}')
             if state != 0 and not self.status is None:
                 self.status.dispatchEvent('transport',control = self.commandButtons[key].get('command',''))
+        elif key in self.contentButtons and self.contentButtons[key].get('command') == 'page':
+            # paging stays on the deck; drawn by the loop, so only one thread writes to it
+            if state != 0:
+                self.page = max(0, self.page + self.contentButtons[key]['params']['step'])
+                self.wake.set()
         elif key in self.contentButtons:
             print(f'content: {self.contentButtons[key]}')
             if state != 0 and not self.status is None:

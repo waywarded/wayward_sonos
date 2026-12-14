@@ -106,6 +106,11 @@ class WpFavContentDisplay:
             self.favList.insert(0, (self.lineInFav.title, self.lineInFav))
         self.page = min(self.page, self.pageCount() - 1)
         self.setupDisplay()
+        self.publishTiles()
+
+    # the same list, with the same art and fallbacks, for the Stream Deck
+    def publishTiles(self):
+        self.wpStatus.favTiles = [(title, fav, self.tileImage(fav)) for title, fav in self.favList]
 
     # what a favorite plays from: a service id, 'library' (SMB share) or None (saved Sonos playlists)
     def badgeKey(self, fav):
@@ -181,6 +186,7 @@ class WpFavContentDisplay:
         self.shuffleArt = {key: random.choice(images) for key, images in self.shuffleImages.items() if images}
         if self.favs is not None:
             self.setupDisplay()
+            self.publishTiles()
 
     # art square (or initials until the art arrives) with the name underneath; the whole tile is tappable
     def makeTileSurface(self, title, image=None):

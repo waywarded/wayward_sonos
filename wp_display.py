@@ -263,6 +263,9 @@ class WPDisplay:
         # the clock comes up after clock_idle_time seconds on now playing with nothing playing, or not connected
         self.clockIdleTime = config.getSubkey('layout', 'clock_idle_time', 300)
         self.idleTime = 0.0
+        # favorites and rooms slide away after panel_idle_time seconds without a touch
+        self.panelIdleTime = config.getSubkey('layout', 'panel_idle_time', 90)
+        self.panelIdle = 0.0
         self.clockSawStopped = False    # leaves on its own only when playback starts after being stopped
         self.clockFadeTime = config.getSubkey('layout', 'clock_fade_time', 0.6)
         self.clockFade = 0.0            # 1 just after leaving the clock, down to 0 as it fades out
@@ -806,12 +809,21 @@ class WPDisplay:
 
     # counts only while now playing is up with nothing playing (or not connected); any tap starts it over
     def updateIdle(self, deltaTime):
+        self.updatePanelIdle(deltaTime)
         if self.displayState != WpDisplayState.INFO or self.isPlaying():
             self.idleTime = 0.0
             return
         self.idleTime += deltaTime
         if self.idleTime >= self.clockIdleTime:
             self.openClock()
+
+    def updatePanelIdle(self, deltaTime):
+        if self.displayState not in (WpDisplayState.FAVORITES, WpDisplayState.ROOMS) or self.favsSliding():
+            self.panelIdle = 0.0
+            return
+        self.panelIdle += deltaTime
+        if self.panelIdleTime and self.panelIdle >= self.panelIdleTime:
+            self.closeFavorites()
 
     def updateClock(self):
         if not self.isPlaying():
@@ -1012,6 +1024,7 @@ class WPDisplay:
     def handleTap(self, position):
         self.wpStatus.logSilent(f"Tap: {str(position)}")
         self.idleTime = 0.0
+        self.panelIdle = 0.0
 
         if self.displayState == WpDisplayState.CLOCK:
             # a tap only wakes it: back to now playing (or the connecting screen, which keeps retrying)

@@ -13,7 +13,7 @@ display:
   # moon button on favorites
   dim_start: '00:00'
   dim_end: '07:00'
-  dim_level: 100           # how much darker: 0 none to 255 black
+  dim_level: 170           # how much darker: 0 none to 255 black
   dim_fade_time: 3.0       # seconds to ease in and out
 
 
@@ -220,6 +220,7 @@ layout:
 
   # favorites screen
   favs_slide_time: 0.3
+  panel_idle_time: 90      # favorites and rooms slide away after this many seconds untouched; 0 to keep them up
   favs_back_button_pos: [340, 640]
   favs_back_button_size: [40,40]
   favs_back_button_asset: "assets/DownBtn.png"
